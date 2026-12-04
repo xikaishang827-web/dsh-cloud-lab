@@ -7,6 +7,12 @@ jobs:
   checkout:
     runs-on: [self-hosted, windows, x64]
     steps:
+      - name: Bootstrap PATH
+        shell: cmd
+        run: |
+          echo C:\tools\MinGit\cmd>>%GITHUB_PATH%
+          echo %LOCALAPPDATA%\Programs\Python\Python312>>%GITHUB_PATH%
+          echo %LOCALAPPDATA%\Programs\Python\Python312\Scripts>>%GITHUB_PATH%
       - uses: actions/checkout@v4
       - name: List repo files
         shell: cmd
@@ -16,3 +22,8 @@ jobs:
         run: |
           git --version
           git log --oneline -1
+      - name: Python info
+        shell: cmd
+        run: |
+          python --version
+          pip --version

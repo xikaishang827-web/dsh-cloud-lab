@@ -1,0 +1,40 @@
+name: pc-setup
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: 1. Allow local PowerShell scripts (CurrentUser)
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force"
+      - name: 2. Verify policy
+        shell: powershell
+        run: Get-ExecutionPolicy -List | Format-Table -AutoSize
+      - name: 3. Install portable Git (MinGit)
+        shell: powershell
+        run: |
+          $dest = 'C:\tools\MinGit'
+          if (Test-Path "$dest\cmd\git.exe") { Write-Host 'already installed'; exit 0 }
+          $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Path 'C:\tools' -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip' -OutFile "$env:TEMP\mingit.zip"
+          Expand-Archive -Path "$env:TEMP\mingit.zip" -DestinationPath $dest -Force
+          & "$dest\cmd\git.exe" --version
+      - name: 4. Add to user PATH
+        shell: powershell
+        run: |
+          $dir = 'C:\tools\MinGit\cmd'
+          $p = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($p -notlike "*$dir*") {
+            [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $dir), 'User')
+            Write-Host "added $dir to user PATH"
+          } else {
+            Write-Host 'already in PATH'
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
+      - name: 5. Verify git
+        shell: cmd
+        run: git --version

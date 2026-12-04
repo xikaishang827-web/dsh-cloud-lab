@@ -1,0 +1,18 @@
+name: runner-checkout
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: List repo files
+        shell: cmd
+        run: dir /b
+      - name: Git info
+        shell: cmd
+        run: |
+          git --version
+          git log --oneline -1

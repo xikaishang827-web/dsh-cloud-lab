@@ -1,0 +1,31 @@
+name: runner-smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: System
+        shell: powershell
+        run: |
+          "runner=$env:RUNNER_NAME"
+          "computer=$env:COMPUTERNAME"
+          "os=$([Environment]::OSVersion.VersionString)"
+          "ps=$($PSVersionTable.PSVersion)"
+      - name: Tool discovery
+        shell: powershell
+        run: |
+          foreach ($c in 'python','node','git','dotnet','pwsh','docker') {
+            $p = Get-Command $c -ErrorAction SilentlyContinue
+            if ($p) { "$c -> $($p.Source)" } else { "$c -> not found" }
+          }
+      - name: Artifact
+        shell: powershell
+        run: |
+          "smoke ok $(Get-Date -Format o)" | Out-File smoke.txt -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-smoke
+          path: smoke.txt

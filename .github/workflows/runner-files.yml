@@ -1,0 +1,23 @@
+name: runner-files
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: List runner folder
+        shell: cmd
+        run: |
+          dir C:\actions-runner
+          echo ====
+          dir C:\actions-runner\*.cmd
+          echo ====
+          if exist C:\actions-runner\svc.cmd (echo SVC_EXISTS) else (echo SVC_MISSING)
+          if exist C:\actions-runner\svc.sh (echo SVCSH_EXISTS) else (echo SVCSH_MISSING)
+      - name: Search svc.cmd
+        shell: cmd
+        run: |
+          where /r C:\Users\sxk svc.cmd 2>nul
+          exit /b 0

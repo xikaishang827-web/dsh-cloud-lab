@@ -1,0 +1,37 @@
+name: e2e
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt -r requirements-e2e.txt
+      - run: python scripts/build_site.py
+      - name: Install browser
+        run: playwright install --with-deps chromium
+      - name: Run e2e
+        run: |
+          python -m http.server 8000 --directory site >/dev/null 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8000/ >/dev/null && break; sleep 0.5; done
+          pytest -q tests/e2e
+          status=$?
+          kill $SERVER_PID || true
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: test-results

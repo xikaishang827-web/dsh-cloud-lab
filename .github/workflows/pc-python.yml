@@ -8,12 +8,14 @@ jobs:
     runs-on: [self-hosted, windows, x64]
     steps:
       - name: Diagnostics
-        shell: powershell
+        shell: cmd
         run: |
-          "winget: " + ((Get-Command winget -ErrorAction SilentlyContinue).Source)
-          "python: " + ((Get-Command python -ErrorAction SilentlyContinue).Source)
+          where winget
+          winget --version
+          where python
           python --version 2>&1
-          "py: " + ((Get-Command py -ErrorAction SilentlyContinue).Source)
+          where py
+          exit /b 0
       - name: Install Python 3.12 (winget, per-user)
         shell: powershell
         run: |

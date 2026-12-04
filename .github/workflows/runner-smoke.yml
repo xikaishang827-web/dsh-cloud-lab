@@ -7,20 +7,18 @@ jobs:
   smoke:
     runs-on: [self-hosted, windows, x64]
     steps:
-      - name: System
-        shell: cmd
+      - name: PowerShell default shell
+        shell: powershell
         run: |
-          echo runner=%RUNNER_NAME%
-          echo computer=%COMPUTERNAME%
-          ver
+          "ps=$($PSVersionTable.PSVersion)"
+          "policy=$((Get-ExecutionPolicy).ToString())"
       - name: Tool discovery
         shell: cmd
         run: |
+          where git || echo git not found
+          git --version || echo git failed
           where python || echo python not found
           where node || echo node not found
-          where git || echo git not found
-          where docker || echo docker not found
-          where pwsh || echo pwsh not found
           exit /b 0
       - name: Artifact
         shell: cmd

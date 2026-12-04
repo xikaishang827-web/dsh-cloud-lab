@@ -7,34 +7,25 @@ jobs:
   setup:
     runs-on: [self-hosted, windows, x64]
     steps:
-      - name: 1. Allow local PowerShell scripts (CurrentUser)
+      - name: 1. Try to allow local PowerShell scripts
         shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force"
-      - name: 2. Verify policy
-        shell: powershell
-        run: Get-ExecutionPolicy -List | Format-Table -AutoSize
-      - name: 3. Install portable Git (MinGit)
-        shell: powershell
         run: |
-          $dest = 'C:\tools\MinGit'
-          if (Test-Path "$dest\cmd\git.exe") { Write-Host 'already installed'; exit 0 }
-          $ProgressPreference = 'SilentlyContinue'
-          New-Item -ItemType Directory -Path 'C:\tools' -Force | Out-Null
-          Invoke-WebRequest -Uri 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip' -OutFile "$env:TEMP\mingit.zip"
-          Expand-Archive -Path "$env:TEMP\mingit.zip" -DestinationPath $dest -Force
-          & "$dest\cmd\git.exe" --version
-      - name: 4. Add to user PATH
-        shell: powershell
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop; 'policy set: RemoteSigned' } catch { 'policy overridden: ' + $_.Exception.Message }"
+          exit /b 0
+      - name: 2. Show effective policy
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ExecutionPolicy -List | Out-String"
+      - name: 3. Install portable Git (MinGit 2.56.1)
+        shell: cmd
         run: |
-          $dir = 'C:\tools\MinGit\cmd'
-          $p = [Environment]::GetEnvironmentVariable('Path', 'User')
-          if ($p -notlike "*$dir*") {
-            [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $dir), 'User')
-            Write-Host "added $dir to user PATH"
-          } else {
-            Write-Host 'already in PATH'
-          }
-          Add-Content -Path $env:GITHUB_PATH -Value $dir
+          if exist C:\tools\MinGit\cmd\git.exe (echo already installed & exit /b 0)
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri 'https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip' -OutFile %TEMP%\mingit.zip; Expand-Archive -Path %TEMP%\mingit.zip -DestinationPath C:\tools\MinGit -Force; C:\tools\MinGit\cmd\git.exe --version"
+      - name: 4. Add MinGit to user PATH
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "$d='C:\tools\MinGit\cmd'; $p=[Environment]::GetEnvironmentVariable('Path','User'); if ($p -notmatch [regex]::Escape($d)) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $d), 'User'); 'added to user PATH' } else { 'already in user PATH' }; $d | Out-File -Append -Encoding ascii $env:GITHUB_PATH"
       - name: 5. Verify git
         shell: cmd
-        run: git --version
+        run: |
+          git --version
+          where git

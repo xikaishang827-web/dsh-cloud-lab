@@ -8,23 +8,23 @@ jobs:
     runs-on: [self-hosted, windows, x64]
     steps:
       - name: System
-        shell: powershell
+        shell: cmd
         run: |
-          "runner=$env:RUNNER_NAME"
-          "computer=$env:COMPUTERNAME"
-          "os=$([Environment]::OSVersion.VersionString)"
-          "ps=$($PSVersionTable.PSVersion)"
+          echo runner=%RUNNER_NAME%
+          echo computer=%COMPUTERNAME%
+          ver
       - name: Tool discovery
-        shell: powershell
+        shell: cmd
         run: |
-          foreach ($c in 'python','node','git','dotnet','pwsh','docker') {
-            $p = Get-Command $c -ErrorAction SilentlyContinue
-            if ($p) { "$c -> $($p.Source)" } else { "$c -> not found" }
-          }
+          where python || echo python not found
+          where node || echo node not found
+          where git || echo git not found
+          where docker || echo docker not found
+          where pwsh || echo pwsh not found
       - name: Artifact
-        shell: powershell
+        shell: cmd
         run: |
-          "smoke ok $(Get-Date -Format o)" | Out-File smoke.txt -Encoding utf8
+          echo smoke ok %DATE% %TIME% > smoke.txt
       - uses: actions/upload-artifact@v4
         with:
           name: runner-smoke

@@ -1,0 +1,21 @@
+name: env-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Registry PATH
+        shell: cmd
+        run: reg query HKCU\Environment /v Path
+      - name: Process PATH
+        shell: cmd
+        run: |
+          echo %PATH%
+          echo ---
+          where git 2>&1
+          where python 2>&1
+      - shell: cmd
+        run: exit /b 0

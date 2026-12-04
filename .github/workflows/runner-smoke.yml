@@ -21,6 +21,7 @@ jobs:
           where git || echo git not found
           where docker || echo docker not found
           where pwsh || echo pwsh not found
+          exit /b 0
       - name: Artifact
         shell: cmd
         run: |

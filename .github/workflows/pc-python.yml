@@ -1,0 +1,31 @@
+name: pc-python
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Diagnostics
+        shell: powershell
+        run: |
+          "winget: " + ((Get-Command winget -ErrorAction SilentlyContinue).Source)
+          "python: " + ((Get-Command python -ErrorAction SilentlyContinue).Source)
+          python --version 2>&1
+          "py: " + ((Get-Command py -ErrorAction SilentlyContinue).Source)
+      - name: Install Python 3.12 (winget, per-user)
+        shell: powershell
+        run: |
+          winget install --id Python.Python.3.12 -e --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          "exit=$LASTEXITCODE"
+      - name: Verify
+        shell: powershell
+        run: |
+          $py = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python" -Directory -Filter "Python312*" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $py) { throw "python 3.12 install dir not found" }
+          $exe = Join-Path $py.FullName "python.exe"
+          & $exe --version
+          & $exe -m pip --version
+          Split-Path $exe | Add-Content $env:GITHUB_PATH
+          "installed at: $($py.FullName)"

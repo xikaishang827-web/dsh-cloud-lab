@@ -53,12 +53,14 @@ jobs:
     runs-on: [self-hosted, windows, x64]
     steps:
       - uses: actions/checkout@v4
-      - name: Run on PC
+      - name: Install deps
         shell: powershell
-        run: |
-          Set-Location "${{ inputs.path }}"
-          if (Test-Path requirements.txt) { python -m pip install -r requirements.txt }
-          cmd /c "${{ inputs.command }}"
+        working-directory: ${{ inputs.path }}
+        run: if (Test-Path requirements.txt) { python -m pip install -r requirements.txt }
+      - uses: ./.github/actions/pc-guard
+        with:
+          command: ${{ inputs.command }}
+          workdir: ${{ inputs.path }}
   test_cloud:
     needs: pick
     if: needs.pick.outputs.where == 'cloud'

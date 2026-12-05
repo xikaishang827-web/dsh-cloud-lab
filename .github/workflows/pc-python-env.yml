@@ -1,0 +1,28 @@
+name: pc-python-env
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Configure pip mirror
+        shell: cmd
+        run: |
+          python -m pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+          python -m pip config set global.trusted-host pypi.tuna.tsinghua.edu.cn
+          python -m pip config list
+      - name: Install office/image libs
+        shell: cmd
+        run: python -m pip install --quiet --disable-pip-version-check python-docx python-pptx pillow
+      - name: Verify Python libs
+        shell: cmd
+        run: |
+          python -c "import importlib.metadata as m; print('python-docx', m.version('python-docx')); print('python-pptx', m.version('python-pptx')); print('pillow', m.version('pillow'))"
+      - name: Verify Node
+        shell: cmd
+        run: |
+          node --version
+          npm --version
+          node -e "console.log('node ok', process.versions.node)"

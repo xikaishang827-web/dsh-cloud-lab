@@ -22,7 +22,7 @@ jobs:
         run: |
           python scripts/make_office.py
           cd out
-          soffice --headless --convert-to pdf demo.docx demo.pptx
+          for f in doc-demo.docx ppt-demo.pptx; do soffice --headless --convert-to pdf "$f"; done
           ls -la
       - uses: actions/upload-artifact@v4
         with:

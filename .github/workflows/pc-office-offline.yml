@@ -13,7 +13,7 @@ jobs:
           OUT: ${{ runner.temp }}\office-out
         run: |
           New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
-          $code = @'
+          @'
           import os
           from docx import Document
           from pptx import Presentation
@@ -21,27 +21,26 @@ jobs:
 
           out = os.environ["OUT"]
           d = Document()
-          d.add_heading("PC 本地生成", level=1)
+          d.add_heading("PC local generation", level=1)
           d.add_paragraph("python-docx on Windows runner, no checkout needed.")
           d.save(os.path.join(out, "pc.docx"))
 
           p = Presentation()
           s = p.slides.add_slide(p.slide_layouts[0])
-          s.shapes.title.text = "PC 本地 PPT"
+          s.shapes.title.text = "PC local PPT"
           s.placeholders[1].text = "python-pptx on Windows runner"
           p.save(os.path.join(out, "pc.pptx"))
 
           img = Image.new("RGB", (600, 300), (240, 244, 255))
           dr = ImageDraw.Draw(img)
           try:
-              f = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 36)
+              f = ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", 36)
           except OSError:
               f = ImageFont.load_default()
-          dr.text((40, 120), "PC 本地绘图", font=f, fill=(30, 60, 140))
+          dr.text((40, 120), "PC local drawing", font=f, fill=(30, 60, 140))
           img.save(os.path.join(out, "pc.png"))
           print("done", sorted(os.listdir(out)))
-          $path = Join-Path $env:RUNNER_TEMP "gen.py"
-          [System.IO.File]::WriteAllText($path, $code, (New-Object System.Text.UTF8Encoding($false)))
+          '@ | Set-Content -Encoding ASCII (Join-Path $env:RUNNER_TEMP "gen.py")
           python (Join-Path $env:RUNNER_TEMP "gen.py")
       - uses: actions/upload-artifact@v4
         with:

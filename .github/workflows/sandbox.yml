@@ -7,13 +7,61 @@ on:
         required: true
         default: labs/demo_app
       command:
-        description: 在该目录执行的命令
+        description: 在该目录执行的命令（如 pytest -q）
         required: true
         default: pytest -q
+      runner:
+        description: 执行位置（auto=PC 在线优先，否则云端）
+        type: choice
+        options: [auto, pc, cloud]
+        default: auto
+      target_repo:
+        description: 目标仓库 owner/name（留空=只测试不提升）
+        required: false
+        default: ""
+      target_branch:
+        description: 目标分支（留空=lab-<目录名>）
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
-  run:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      where: ${{ steps.sel.outputs.where }}
+    steps:
+      - id: sel
+        env:
+          TOKEN: ${{ secrets.LAB_TOKEN }}
+        run: |
+          want="${{ inputs.runner }}"
+          where=cloud
+          if [ "$want" = "pc" ]; then
+            where=pc
+          elif [ "$want" = "auto" ] && [ -n "$TOKEN" ]; then
+            online=$(curl -s -H "Authorization: Bearer $TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runners" \
+              | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin).get("runners",[]) if r.get("status")=="online"))')
+            if [ "$online" -gt 0 ]; then where=pc; fi
+          fi
+          echo "selected runner: $where"
+          echo "where=$where" >> "$GITHUB_OUTPUT"
+  test_pc:
+    needs: pick
+    if: needs.pick.outputs.where == 'pc'
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run on PC
+        shell: powershell
+        run: |
+          Set-Location "${{ inputs.path }}"
+          if (Test-Path requirements.txt) { python -m pip install -r requirements.txt }
+          cmd /c "${{ inputs.command }}"
+  test_cloud:
+    needs: pick
+    if: needs.pick.outputs.where == 'cloud'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +73,35 @@ jobs:
         run: |
           cd "${{ inputs.path }}"
           if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
-      - name: Run
+      - name: Run on cloud
         working-directory: ${{ inputs.path }}
         run: ${{ inputs.command }}
+  promote:
+    needs: [pick, test_pc, test_cloud]
+    if: >-
+      always() && inputs.target_repo != '' &&
+      (needs.test_pc.result == 'success' || needs.test_cloud.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push validated code to target repo
+        env:
+          TOKEN: ${{ secrets.LAB_TOKEN }}
+        run: |
+          set -e
+          src="${{ inputs.path }}"
+          repo="${{ inputs.target_repo }}"
+          branch="${{ inputs.target_branch }}"
+          if [ -z "$TOKEN" ]; then
+            echo "缺少 LAB_TOKEN secret：请在仓库 Settings → Secrets and variables → Actions 添加"
+            exit 1
+          fi
+          if [ -z "$branch" ]; then branch="lab-$(basename "$src")"; fi
+          cd "$src"
+          git init -q
+          git config user.name dsh-bot
+          git config user.email dsh-bot@users.noreply.github.com
+          git add -A
+          git commit -q -m "promote: $src (run ${{ github.run_id }})"
+          git push -f "https://oauth2:${TOKEN}@github.com/${repo}.git" "HEAD:${branch}"
+          echo "pushed to ${repo}@${branch}"

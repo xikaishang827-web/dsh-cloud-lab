@@ -52,15 +52,45 @@ jobs:
     if: needs.pick.outputs.where == 'pc'
     runs-on: [self-hosted, windows, x64]
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch source (retry + API tarball fallback)
+        shell: powershell
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.sha }}
+          TOKEN: ${{ secrets.LAB_TOKEN }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "src"
+          Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+          $url = "https://x-access-token:$env:TOKEN@github.com/$env:REPO.git"
+          $ok = $false
+          for ($i = 1; $i -le 3; $i++) {
+            git clone --depth 1 $url $dir
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 4
+          }
+          if (-not $ok) {
+            Write-Host "git clone failed, fallback to API tarball"
+            $t = Join-Path $env:RUNNER_TEMP "src.tar.gz"
+            Invoke-WebRequest -Uri "https://api.github.com/repos/$env:REPO/tarball/$env:REF" -Headers @{Authorization = "Bearer $env:TOKEN"} -OutFile $t
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            tar -xzf $t -C $dir --strip-components=1
+          }
+          echo "SRC_DIR=$dir" >> $env:GITHUB_ENV
       - name: Install deps
         shell: powershell
-        working-directory: ${{ inputs.path }}
+        working-directory: ${{ env.SRC_DIR }}\${{ inputs.path }}
         run: if (Test-Path requirements.txt) { python -m pip install -r requirements.txt }
-      - uses: ./.github/actions/pc-guard
-        with:
-          command: ${{ inputs.command }}
-          workdir: ${{ inputs.path }}
+      - name: Check free memory (>=4GB)
+        shell: powershell
+        run: |
+          $free = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+          Write-Host "free RAM: $free GB (min 4 GB)"
+          if ($free -lt 4) { Write-Host "::error::内存不足：$free GB"; exit 1 }
+      - name: Run at BelowNormal priority
+        shell: cmd
+        working-directory: ${{ env.SRC_DIR }}\${{ inputs.path }}
+        run: start /belownormal /wait /b cmd /c "${{ inputs.command }}"
   test_cloud:
     needs: pick
     if: needs.pick.outputs.where == 'cloud'

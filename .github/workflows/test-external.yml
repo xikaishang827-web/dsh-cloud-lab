@@ -1,0 +1,69 @@
+name: test-external
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 目标仓库 owner/name
+        required: true
+        default: xikaishang827-web/violin-game
+      ref:
+        description: 分支或 tag
+        required: true
+        default: main
+      command:
+        description: 在该仓库根目录执行的命令
+        required: true
+        default: node --version
+      runner:
+        description: 执行位置（auto=PC 在线优先）
+        type: choice
+        options: [auto, pc, cloud]
+        default: auto
+permissions:
+  contents: read
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      where: ${{ steps.sel.outputs.where }}
+    steps:
+      - id: sel
+        env:
+          TOKEN: ${{ secrets.LAB_TOKEN }}
+        run: |
+          want="${{ inputs.runner }}"
+          where=cloud
+          if [ "$want" = "pc" ]; then
+            where=pc
+          elif [ "$want" = "auto" ] && [ -n "$TOKEN" ]; then
+            online=$(curl -s -H "Authorization: Bearer $TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runners" \
+              | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin).get("runners",[]) if r.get("status")=="online"))')
+            if [ "$online" -gt 0 ]; then where=pc; fi
+          fi
+          echo "where=$where" >> "$GITHUB_OUTPUT"
+  test_pc:
+    needs: pick
+    if: needs.pick.outputs.where == 'pc'
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.LAB_TOKEN }}
+      - name: Run on PC
+        shell: powershell
+        run: cmd /c "${{ inputs.command }}"
+  test_cloud:
+    needs: pick
+    if: needs.pick.outputs.where == 'cloud'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.LAB_TOKEN }}
+      - name: Run on cloud
+        run: ${{ inputs.command }}

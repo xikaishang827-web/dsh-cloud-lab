@@ -1,0 +1,21 @@
+name: night-batch
+on:
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check nightly script
+        if: hashFiles('labs/nightly/run.py') == ''
+        shell: cmd
+        run: echo "labs/nightly/run.py not found, skip" & exit /b 0
+      - uses: ./.github/actions/pc-guard
+        if: hashFiles('labs/nightly/run.py') != ''
+        with:
+          command: python labs\nightly\run.py
+          workdir: .

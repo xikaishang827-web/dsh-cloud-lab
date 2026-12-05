@@ -1,0 +1,18 @@
+name: pc-guard-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Memory threshold 4GB
+        shell: powershell
+        run: |
+          $free = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+          Write-Host "free RAM: $free GB (min 4 GB)"
+          if ($free -lt 4) { Write-Host "::error::内存不足：$free GB"; exit 1 }
+      - name: Priority BelowNormal
+        shell: cmd
+        run: start /belownormal /wait /b cmd /c "powershell -NoProfile -Command \"'priority=' + (Get-Process -Id $PID).PriorityClass\""

@@ -1,0 +1,33 @@
+name: pc-net-diag
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Connectivity
+        shell: cmd
+        run: |
+          for /l %%i in (1,1,5) do (
+            curl -s -o NUL -w "github %%{http_code} %%{time_total}\n" https://github.com
+            curl -s -o NUL -w "api %%{http_code} %%{time_total}\n" https://api.github.com
+          )
+      - name: DNS
+        shell: powershell
+        run: |
+          Resolve-DnsName github.com -Type A | Select-Object -First 4 | Format-Table -AutoSize
+          Resolve-DnsName github.com -Type AAAA | Select-Object -First 4 | Format-Table -AutoSize
+      - name: Proxy and MTU
+        shell: cmd
+        run: |
+          netsh winhttp show proxy
+          netsh interface ipv4 show subinterfaces
+          echo HTTP_PROXY=%HTTP_PROXY% HTTPS_PROXY=%HTTPS_PROXY%
+      - name: Git config
+        shell: cmd
+        run: |
+          git config --global --list
+          git --version
+          curl --version

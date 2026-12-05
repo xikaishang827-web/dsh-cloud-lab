@@ -1,0 +1,20 @@
+name: pc-office
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gen:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libs
+        shell: cmd
+        run: python -m pip install --quiet python-docx python-pptx pillow
+      - name: Generate
+        shell: cmd
+        run: python scripts/pc_office.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-office
+          path: out/*

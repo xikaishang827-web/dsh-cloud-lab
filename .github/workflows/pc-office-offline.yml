@@ -1,0 +1,48 @@
+name: pc-office-offline
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gen:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Generate docx/pptx/png without checkout
+        shell: powershell
+        env:
+          OUT: ${{ runner.temp }}\office-out
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          @'
+          import os
+          from docx import Document
+          from pptx import Presentation
+          from PIL import Image, ImageDraw, ImageFont
+
+          out = os.environ["OUT"]
+          d = Document()
+          d.add_heading("PC 本地生成", level=1)
+          d.add_paragraph("python-docx on Windows runner, no checkout needed.")
+          d.save(os.path.join(out, "pc.docx"))
+
+          p = Presentation()
+          s = p.slides.add_slide(p.slide_layouts[0])
+          s.shapes.title.text = "PC 本地 PPT"
+          s.placeholders[1].text = "python-pptx on Windows runner"
+          p.save(os.path.join(out, "pc.pptx"))
+
+          img = Image.new("RGB", (600, 300), (240, 244, 255))
+          dr = ImageDraw.Draw(img)
+          try:
+              f = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 36)
+          except OSError:
+              f = ImageFont.load_default()
+          dr.text((40, 120), "PC 本地绘图", font=f, fill=(30, 60, 140))
+          img.save(os.path.join(out, "pc.png"))
+          print("done", sorted(os.listdir(out)))
+          '@ | Set-Content -Encoding UTF8 (Join-Path $env:RUNNER_TEMP "gen.py")
+          python (Join-Path $env:RUNNER_TEMP "gen.py")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-office-offline
+          path: ${{ runner.temp }}/office-out/*

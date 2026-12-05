@@ -1,0 +1,15 @@
+name: config-help
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  help:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: config.cmd help
+        shell: cmd
+        run: |
+          cd /d C:\actions-runner
+          config.cmd --help
+          exit /b 0

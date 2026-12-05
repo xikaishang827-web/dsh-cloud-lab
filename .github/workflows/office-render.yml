@@ -1,0 +1,30 @@
+name: office-render
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install LibreOffice + fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libreoffice-writer libreoffice-impress fonts-noto-cjk
+      - name: Install python libs
+        run: python -m pip install python-docx python-pptx
+      - name: Generate and convert
+        run: |
+          python scripts/make_office.py
+          cd out
+          soffice --headless --convert-to pdf demo.docx demo.pptx
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: office-pdfs
+          path: out/*.pdf

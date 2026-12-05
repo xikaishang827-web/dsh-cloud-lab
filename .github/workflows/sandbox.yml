@@ -1,0 +1,30 @@
+name: sandbox
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: 试验目录（仓库内路径，如 labs/demo_app）
+        required: true
+        default: labs/demo_app
+      command:
+        description: 在该目录执行的命令
+        required: true
+        default: pytest -q
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install deps
+        run: |
+          cd "${{ inputs.path }}"
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+      - name: Run
+        working-directory: ${{ inputs.path }}
+        run: ${{ inputs.command }}

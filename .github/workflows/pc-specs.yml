@@ -8,10 +8,14 @@ jobs:
     runs-on: [self-hosted, windows, x64]
     steps:
       - name: Specs
-        shell: cmd
+        shell: powershell
         run: |
-          wmic cpu get Name,NumberOfCores,NumberOfLogicalProcessors /format:list
-          wmic computersystem get TotalPhysicalMemory /format:list
-          wmic diskdrive get Model,Size /format:list
-          wmic os get FreePhysicalMemory,TotalVisibleMemorySize /format:list
-          exit /b 0
+          $cpu = Get-CimInstance Win32_Processor
+          $cs = Get-CimInstance Win32_ComputerSystem
+          $os = Get-CimInstance Win32_OperatingSystem
+          $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+          "CPU: $($cpu.Name)"
+          "Cores: $($cpu.NumberOfCores) / Threads: $($cpu.NumberOfLogicalProcessors)"
+          "RAM: {0:N1} GB" -f ($cs.TotalPhysicalMemory / 1GB)
+          "Free RAM: {0:N1} GB" -f ($os.FreePhysicalMemory / 1MB)
+          "C: free {0:N1} GB / total {1:N1} GB" -f ($disk.FreeSpace / 1GB), ($disk.Size / 1GB)

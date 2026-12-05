@@ -1,0 +1,31 @@
+name: pc-guard
+description: 在 PC runner 上以低优先级运行命令，并在内存不足时拒绝执行
+inputs:
+  command:
+    description: 要执行的命令
+    required: true
+  min_free_gb:
+    description: 最低可用内存（GB）
+    required: false
+    default: "2.5"
+  workdir:
+    description: 工作目录
+    required: false
+    default: "."
+runs:
+  using: composite
+  steps:
+    - name: Check free memory
+      shell: powershell
+      run: |
+        $free = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+        $min = [double]"${{ inputs.min_free_gb }}"
+        Write-Host "free RAM: $free GB (min $min GB)"
+        if ($free -lt $min) {
+          Write-Host "::error::内存不足：可用 $free GB，低于阈值 $min GB，已拒绝执行"
+          exit 1
+        }
+    - name: Run at BelowNormal priority
+      shell: cmd
+      working-directory: ${{ inputs.workdir }}
+      run: start /belownormal /wait /b cmd /c "${{ inputs.command }}"

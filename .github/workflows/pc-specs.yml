@@ -1,0 +1,17 @@
+name: pc-specs
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  specs:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Specs
+        shell: cmd
+        run: |
+          wmic cpu get Name,NumberOfCores,NumberOfLogicalProcessors /format:list
+          wmic computersystem get TotalPhysicalMemory /format:list
+          wmic diskdrive get Model,Size /format:list
+          wmic os get FreePhysicalMemory,TotalVisibleMemorySize /format:list
+          exit /b 0

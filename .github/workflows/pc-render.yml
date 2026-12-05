@@ -1,0 +1,46 @@
+name: pc-render
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Generate docx/pptx
+        shell: powershell
+        env:
+          OUT: ${{ runner.temp }}\render-out
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          @'
+          import os
+          from docx import Document
+          from pptx import Presentation
+
+          out = os.environ["OUT"]
+          d = Document()
+          d.add_heading("PC render test", level=1)
+          d.add_paragraph("docx generated on the Windows runner, converted by LibreOffice.")
+          d.save(os.path.join(out, "doc.docx"))
+
+          p = Presentation()
+          s = p.slides.add_slide(p.slide_layouts[0])
+          s.shapes.title.text = "PC PPT render"
+          s.placeholders[1].text = "python-pptx + LibreOffice"
+          p.save(os.path.join(out, "ppt.pptx"))
+          print("generated")
+          '@ | Set-Content -Encoding ASCII (Join-Path $env:RUNNER_TEMP "gen2.py")
+          python (Join-Path $env:RUNNER_TEMP "gen2.py")
+      - name: Convert to PDF
+        shell: cmd
+        env:
+          OUT: ${{ runner.temp }}\render-out
+        run: |
+          "%ProgramFiles%\LibreOffice\program\soffice.exe" --headless --convert-to pdf --outdir "%OUT%" "%OUT%\doc.docx"
+          "%ProgramFiles%\LibreOffice\program\soffice.exe" --headless --convert-to pdf --outdir "%OUT%" "%OUT%\ppt.pptx"
+          dir "%OUT%"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-render
+          path: ${{ runner.temp }}/render-out/*

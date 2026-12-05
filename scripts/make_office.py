@@ -15,7 +15,7 @@ table.cell(0, 0).text = "项目"
 table.cell(0, 1).text = "状态"
 table.cell(1, 0).text = "docx → PDF"
 table.cell(1, 1).text = "OK"
-doc.save(out / "demo.docx")
+doc.save(out / "doc-demo.docx")
 
 prs = Presentation()
 slide = prs.slides.add_slide(prs.slide_layouts[0])
@@ -28,6 +28,6 @@ box.text_frame.text = "1. 平板没有 LibreOffice\n2. 云端可以装\n3. 产�
 for para in box.text_frame.paragraphs:
     for run in para.runs:
         run.font.size = Pt(24)
-prs.save(out / "demo.pptx")
+prs.save(out / "ppt-demo.pptx")
 
 print("generated", list(p.name for p in out.iterdir()))

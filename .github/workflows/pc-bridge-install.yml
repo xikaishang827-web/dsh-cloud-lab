@@ -24,9 +24,27 @@ jobs:
             Set-Content -Path $tokenFile -Value $token -Encoding ASCII -NoNewline
             "TOKEN_GENERATED"
           } else { "TOKEN_EXISTING" }
-          schtasks /create /tn "DshBridge" /tr "node C:\dsh-bridge\bridge.js" /sc onlogon /rl limited /f | Out-Null
-          schtasks /run /tn "DshBridge" | Out-Null
-          Start-Sleep -Seconds 3
+
+          # 已运行的先停掉，避免端口占用
+          Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine -like '*dsh-bridge*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+
+          # 用 Startup 文件夹（无需管理员）做登录自启
+          $startup = [Environment]::GetFolderPath('Startup')
+          $cmd = '@echo off' + "`r`n" + 'start "" /min "' + (Get-Command node).Source + '" "C:\dsh-bridge\bridge.js"'
+          Set-Content -Path (Join-Path $startup 'DshBridge.cmd') -Value $cmd -Encoding ASCII
+          "STARTUP " + (Join-Path $startup 'DshBridge.cmd')
+
+          # 现在启动：清掉 RUNNER_TRACKING_ID，让进程逃过 job 结束时的清理
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Get-Command node).Source
+          $psi.Arguments = '"C:\dsh-bridge\bridge.js"'
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.EnvironmentVariables.Remove('RUNNER_TRACKING_ID')
+          $p = [System.Diagnostics.Process]::Start($psi)
+          "STARTED pid=" + $p.Id
+
+          Start-Sleep -Seconds 4
           try {
             $h = Invoke-RestMethod -Uri 'http://127.0.0.1:7788/health' -TimeoutSec 5
             "HEALTH ok host=$($h.host) user=$($h.user)"

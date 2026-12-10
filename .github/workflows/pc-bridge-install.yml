@@ -1,0 +1,46 @@
+name: pc-bridge-install
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and start bridge
+        shell: powershell
+        env:
+          OUT: ${{ runner.temp }}\out
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          $dir = 'C:\dsh-bridge'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item -Force tools\pc-bridge\bridge.js (Join-Path $dir 'bridge.js')
+          $tokenFile = Join-Path $dir 'token.txt'
+          if (-not (Test-Path $tokenFile)) {
+            $chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+            $token = -join (1..40 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] })
+            Set-Content -Path $tokenFile -Value $token -Encoding ASCII -NoNewline
+            "TOKEN_GENERATED"
+          } else { "TOKEN_EXISTING" }
+          schtasks /create /tn "DshBridge" /tr "node C:\dsh-bridge\bridge.js" /sc onlogon /rl limited /f | Out-Null
+          schtasks /run /tn "DshBridge" | Out-Null
+          Start-Sleep -Seconds 3
+          try {
+            $h = Invoke-RestMethod -Uri 'http://127.0.0.1:7788/health' -TimeoutSec 5
+            "HEALTH ok host=$($h.host) user=$($h.user)"
+          } catch { "HEALTH_FAIL $($_.Exception.Message)" }
+          "== ipv4 =="
+          Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' } |
+            ForEach-Object { "IP " + $_.IPAddress + "  if=" + $_.InterfaceAlias }
+          Copy-Item -Force $tokenFile (Join-Path $env:OUT 'token.txt')
+          Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' } |
+            ForEach-Object { $_.IPAddress + " " + $_.InterfaceAlias } | Set-Content (Join-Path $env:OUT 'ips.txt')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bridge-info
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: ignore
+          retention-days: 1

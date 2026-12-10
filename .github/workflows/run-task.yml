@@ -1,0 +1,61 @@
+# 通用远程任务：在自托管 PC runner 上执行一条命令，回传日志与产物。
+# 用途：不想为一次性脚本写新 workflow 时，直接 dispatch 它。
+name: run-task
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: '要执行的命令（按 shell 输入解释）'
+        required: true
+        type: string
+      shell:
+        description: '解释器'
+        required: false
+        default: powershell
+        type: choice
+        options: [powershell, cmd, python]
+      checkout:
+        description: '是否先 checkout 仓库（默认否）'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      timeout_min:
+        description: '超时（分钟）'
+        required: false
+        default: '15'
+        type: string
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: ${{ fromJSON(inputs.timeout_min) }}
+    steps:
+      - name: Checkout
+        if: inputs.checkout == 'true'
+        uses: actions/checkout@v4
+      - name: Run task
+        shell: powershell
+        env:
+          OUT: ${{ runner.temp }}\out
+          TASK: ${{ inputs.task }}
+          TASK_SHELL: ${{ inputs.shell }}
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          "SHELL $env:TASK_SHELL"
+          "OUT   $env:OUT"
+          "TASK  $env:TASK"
+          if ($env:TASK_SHELL -eq 'python') { python -c $env:TASK; $code = $LASTEXITCODE }
+          elseif ($env:TASK_SHELL -eq 'cmd') { cmd /c $env:TASK; $code = $LASTEXITCODE }
+          else { Invoke-Expression $env:TASK; $code = $LASTEXITCODE }
+          "EXITCODE $code"
+          exit $code
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-task-out
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: ignore
+          retention-days: 3
